@@ -122,6 +122,7 @@ describe('provider-health', () => {
     assert.ok(defaults.openai)
     assert.ok(defaults.openrouter)
     assert.ok(defaults.requesty)
+    assert.ok(defaults.martllm)
     assert.ok(defaults.google)
     assert.ok(defaults.deepseek)
     assert.ok(defaults.groq)
