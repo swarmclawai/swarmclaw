@@ -138,7 +138,7 @@ export function buildChatModel(opts: {
     timeout: OPENAI_COMPAT_MODEL_TIMEOUT_MS,
     maxRetries: OPENAI_COMPAT_MODEL_MAX_RETRIES,
   }
-  // Map thinking level to reasoning_effort for OpenAI o-series models and MiniMax M3.1-Flash.
+  // Map thinking level to reasoning_effort for OpenAI o-series models and MiniMax models with tunable reasoning.
   if (provider === 'minimax') {
     const reasoningEffort = resolveMiniMaxReasoningEffort(model, thinkingLevel)
     if (reasoningEffort) config.modelKwargs = { reasoning_effort: reasoningEffort }

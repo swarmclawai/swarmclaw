@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import { AIMessage } from '@langchain/core/messages'
 import { PROVIDERS } from './index'
+import { resolveMiniMaxReasoningEffort } from './minimax'
 import { streamOpenAiChat } from './openai'
 import {
   attachReasoningContentToCompletionsMessages,
@@ -55,6 +56,41 @@ test('MiniMax Flash uses the global OpenAI route and default max reasoning effor
     assert.equal(calls[0]?.url, 'https://api.minimax.io/v1/chat/completions')
     assert.equal(calls[0]?.body.model, 'MiniMax-M3.1-Flash')
     assert.equal(calls[0]?.body.reasoning_effort, 'max')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('MiniMax M4 preserves all five effort levels and defaults to max', () => {
+  for (const effort of ['low', 'medium', 'high', 'xhigh', 'max']) {
+    assert.equal(resolveMiniMaxReasoningEffort('MiniMax-M4', effort), effort)
+  }
+  assert.equal(resolveMiniMaxReasoningEffort('MiniMax-M4', undefined), 'max')
+})
+
+test('MiniMax M4 routes an explicit effort through the regional chat and messages APIs', async () => {
+  const originalFetch = globalThis.fetch
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = []
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), body: JSON.parse(String(init?.body)) })
+    return mockedSseResponse()
+  }
+  try {
+    for (const endpoint of ['https://api.minimax.io/v1', 'https://api.minimaxi.com/anthropic']) {
+      await PROVIDERS.minimax.handler.streamChat({
+        session: { id: 'minimax-m4', provider: 'minimax', model: 'MiniMax-M4', apiEndpoint: endpoint, thinkingLevel: 'high' },
+        message: 'hello',
+        write: () => {},
+        active: new Map(),
+        loadHistory: () => [],
+      })
+    }
+    assert.equal(calls[0].url, 'https://api.minimax.io/v1/chat/completions')
+    assert.equal(calls[0].body.model, 'MiniMax-M4')
+    assert.equal(calls[0].body.reasoning_effort, 'high')
+    assert.equal(calls[1].url, 'https://api.minimaxi.com/anthropic/v1/messages')
+    assert.equal(calls[1].body.model, 'MiniMax-M4')
+    assert.deepEqual(calls[1].body.output_config, { effort: 'high' })
   } finally {
     globalThis.fetch = originalFetch
   }

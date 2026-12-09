@@ -59,7 +59,17 @@ test('buildChatModel passes MiniMax Flash max reasoning effort by default', () =
   assert.deepEqual(model.modelKwargs, { reasoning_effort: 'max' })
 })
 
-test('buildChatModel leaves MiniMax M3 without Flash-only reasoning effort', () => {
+test('buildChatModel passes the configured M4 effort to LangChain', () => {
+  const model = buildChatModel({
+    provider: 'minimax',
+    model: 'MiniMax-M4',
+    apiKey: 'test-key',
+    thinkingLevel: 'low',
+  }) as unknown as { modelKwargs?: Record<string, unknown> }
+  assert.deepEqual(model.modelKwargs, { reasoning_effort: 'low' })
+})
+
+test('buildChatModel leaves MiniMax M3 without a reasoning effort', () => {
   const model = buildChatModel({
     provider: 'minimax',
     model: 'MiniMax-M3',

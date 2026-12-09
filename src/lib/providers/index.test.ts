@@ -182,7 +182,7 @@ test('custom provider with uuid-style ID resolves correctly', () => {
 })
 
 test('MiniMax ordinary text catalog puts M3.1-Flash first and keeps M3 second', () => {
-  assert.deepEqual(PROVIDERS.minimax.models, ['MiniMax-M3.1-Flash', 'MiniMax-M3'])
+  assert.deepEqual(PROVIDERS.minimax.models, ['MiniMax-M3.1-Flash', 'MiniMax-M4', 'MiniMax-M3'])
 })
 
 test('disabled custom providers are not resolved by getProvider', () => {
