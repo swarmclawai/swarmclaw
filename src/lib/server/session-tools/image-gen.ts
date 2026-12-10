@@ -1,3 +1,4 @@
+import { request } from 'undici'
 import { z } from 'zod'
 import { tool, type StructuredToolInterface } from '@langchain/core/tools'
 import fs from 'fs'
@@ -9,7 +10,7 @@ import { UPLOAD_DIR } from '../storage'
 import type { ToolBuildContext } from './context'
 import { errorMessage, sleep } from '@/lib/shared-utils'
 
-type ImageProvider = 'openai' | 'stability' | 'replicate' | 'fal' | 'together' | 'fireworks' | 'bfl' | 'custom'
+type ImageProvider = 'openai' | 'stability' | 'replicate' | 'fal' | 'together' | 'fireworks' | 'bfl' | 'minimax' | 'minimax-cn' | 'custom'
 
 interface ExtensionConfig {
   provider: ImageProvider
@@ -187,6 +188,38 @@ async function generateBFL(prompt: string, size: string, cfg: ExtensionConfig): 
   return { error: 'BFL generation timed out.' }
 }
 
+const minimaxImageResponse = z.object({
+  error: z.object({ message: z.string() }).optional(),
+  data: z.array(z.object({
+    b64_json: z.string().optional(),
+    error: z.object({ message: z.string() }).optional(),
+  })).optional(),
+})
+
+async function generateMiniMax(prompt: string, size: string, _quality: string, cfg: ExtensionConfig): Promise<GenResult> {
+  const endpoint = cfg.provider === 'minimax-cn' ? 'https://api.minimax.cn' : 'https://api.minimax.io'
+  // Generation can take ten minutes. Replaying a POST can charge for another image.
+  const timeout = 600_000
+  const response = await request(`${endpoint}/v1/images/generations`, {
+    method: 'POST',
+    idempotent: false,
+    headersTimeout: timeout,
+    bodyTimeout: timeout,
+    signal: AbortSignal.timeout(timeout),
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
+    body: JSON.stringify({ model: cfg.model || 'MiniMax-H3-Image', prompt, size, n: 1, response_format: 'b64_json', output_format: 'png' }),
+  })
+  const parsed = minimaxImageResponse.safeParse(await response.body.json().catch(() => null))
+  const payload = parsed.success ? parsed.data : undefined
+  if (response.statusCode !== 200 || payload?.error) {
+    return { error: `MiniMax ${response.statusCode}: ${payload?.error?.message || 'Image generation failed.'}` }
+  }
+  const image = payload?.data?.[0]
+  if (image?.error) return { error: `MiniMax: ${image.error.message}` }
+  if (image?.b64_json) return { b64: image.b64_json }
+  return { error: 'No image in MiniMax response.' }
+}
+
 async function generateCustom(prompt: string, size: string, quality: string, cfg: ExtensionConfig): Promise<GenResult> {
   if (!cfg.customEndpoint) return { error: 'Custom endpoint URL not configured.' }
   // Assumes OpenAI-compatible image generation API
@@ -216,6 +249,8 @@ const PROVIDERS: Record<ImageProvider, (prompt: string, size: string, quality: s
   together: (p, s, _q, c) => generateTogether(p, s, c),
   fireworks: (p, s, _q, c) => generateFireworks(p, s, c),
   bfl: (p, s, _q, c) => generateBFL(p, s, c),
+  minimax: generateMiniMax,
+  'minimax-cn': generateMiniMax,
   custom: generateCustom,
 }
 
@@ -278,7 +313,7 @@ async function executeImageGen(args: Record<string, unknown>): Promise<string> {
 const ImageGenExtension: Extension = {
   name: 'Image Generation',
   enabledByDefault: false,
-  description: 'Generate images from text prompts. Supports OpenAI, Stability AI, Replicate, fal.ai, Together AI, Fireworks AI, BFL (Flux), or any OpenAI-compatible API.',
+  description: 'Generate images from text prompts. Supports OpenAI, Stability AI, Replicate, fal.ai, Together AI, Fireworks AI, BFL (Flux), MiniMax H3, or any OpenAI-compatible API.',
   hooks: {
     getCapabilityDescription: () =>
       'I can generate images from text descriptions using `generate_image`. Supports different sizes, quality levels, and providers.',
@@ -314,6 +349,8 @@ const ImageGenExtension: Extension = {
           { value: 'together', label: 'Together AI' },
           { value: 'fireworks', label: 'Fireworks AI' },
           { value: 'bfl', label: 'BFL / Black Forest Labs (Flux Pro)' },
+          { value: 'minimax', label: 'MiniMax H3 (Global)' },
+          { value: 'minimax-cn', label: 'MiniMax H3 (China)' },
           { value: 'custom', label: 'Custom (OpenAI-compatible endpoint)' },
         ],
         defaultValue: 'openai',
@@ -331,11 +368,12 @@ const ImageGenExtension: Extension = {
         label: 'Model',
         type: 'text',
         placeholder: 'gpt-image-1 / black-forest-labs/flux-schnell / ...',
-        help: 'Model ID. Each provider has its own default if left blank.',
+        help: 'Model ID. Leave blank for the provider default. MiniMax uses MiniMax-H3-Image and also supports MiniMax-H3-Image-Highspeed.',
       },
       {
         key: 'defaultSize',
         label: 'Default Size',
+        help: 'MiniMax H3 requires at least 655,360 pixels. Choose 1024x1024 or one of the landscape or portrait sizes.',
         type: 'select',
         options: [
           { value: '1024x1024', label: '1024x1024 (Square)' },
@@ -360,7 +398,7 @@ const ImageGenExtension: Extension = {
 
 getExtensionManager().registerBuiltin('image_gen', ImageGenExtension)
 
-export function buildImageGenTools(bctx: ToolBuildContext): StructuredToolInterface[] {
+export function buildImageGenTools(bctx: Pick<ToolBuildContext, 'hasExtension'>): StructuredToolInterface[] {
   if (!bctx.hasExtension('image_gen')) return []
 
   return [
