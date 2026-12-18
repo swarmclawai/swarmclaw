@@ -260,6 +260,47 @@ describe('chat-turn-tool-routing', () => {
     assert.equal(result.calledNames.has('delegate_to_codex_cli'), true)
   })
 
+  it('does not merge two completed memory calls into a fallback store', async () => {
+    const message = 'Remember the poster heading and ticket placement separately. Give me both IDs.'
+    const reply = 'Saved the headings as mem-1 and ticket placement as mem-2.'
+    const calls: string[] = []
+    const result = await runPostLlmToolRouting({
+      session: { cwd: process.cwd(), tools: ['memory'] },
+      sessionId: 'session-separate-memories',
+      message,
+      effectiveMessage: message,
+      enabledExtensions: ['memory'],
+      toolPolicy: resolveSessionToolPolicy(['memory'], {}),
+      appSettings: {},
+      internal: false,
+      source: 'chat',
+      toolEvents: [
+        { name: 'memory', input: '{"action":"write","content":"Sentence case headings"}', output: 'Stored memory (id: mem-1).' },
+        { name: 'memory', input: '{"action":"write","content":"Tickets at the bottom"}', output: 'Stored memory (id: mem-2).' },
+      ],
+      emit: () => {},
+    }, reply, undefined, {
+      classifyDirectMemoryIntent: async () => {
+        calls.push('classify')
+        return {
+          action: 'store',
+          confidence: 0.95,
+          title: 'Poster layout',
+          value: 'Sentence case headings and tickets at the bottom.',
+          acknowledgement: 'Saved.',
+          exclusiveCompletion: false,
+        }
+      },
+      invokeTool: async (_ctx, name) => {
+        calls.push(name)
+        return { invoked: true, responseOverride: null, toolOutputText: 'Stored memory (id: mem-1).' }
+      },
+    })
+
+    assert.deepEqual(calls, [])
+    assert.equal(result.fullResponse, reply)
+  })
+
   it('uses classifier-backed memory store fallback without heuristic parsing', async () => {
     const invocations: Array<{ toolName: string; args: Record<string, unknown> }> = []
     const result = await runPostLlmToolRouting({

@@ -140,8 +140,8 @@ export async function finalizeStreamResult(opts: FinalizeStreamResultOpts): Prom
   if (leakResult.stripped) {
     log.warn(TAG, 'Stripped leaked internal metadata from model output')
     state.fullText = leakResult.cleaned
-    // Emit a reset so the frontend re-renders with the cleaned text
-    write(`data: ${JSON.stringify({ t: 'reset', text: leakResult.cleaned })}\n\n`)
+    // Replace only the text. A retry reset would discard completed tool calls.
+    write(`data: ${JSON.stringify({ t: 'r', text: leakResult.cleaned })}\n\n`)
   }
 
   // Extract LLM-generated suggestions from the response and strip the tag

@@ -142,11 +142,13 @@ export function createPartialAssistantPersistence(input: {
   const emit = (event: SSEEvent) => {
     let shouldPersistPartial = false
     let immediatePartialPersist = false
-    if (event.t === 'reset') {
+    if (event.t === 'reset' || event.t === 'r') {
       streamingPartialText = event.text || ''
-      thinkingText = ''
-      reasoningContent = ''
-      toolEvents.length = 0
+      if (event.t === 'reset') {
+        thinkingText = ''
+        reasoningContent = ''
+        toolEvents.length = 0
+      }
       shouldPersistPartial = true
       immediatePartialPersist = true
     }

@@ -561,13 +561,11 @@ export async function runPostLlmToolRouting(
     if (result.responseOverride) fullResponse = result.responseOverride
   }
 
-  const hasMemoryWriteCall = calledNames.has('memory_store') || calledNames.has('memory_update') || calledNames.has('memory_tool')
-  const hasMemoryRecallCall = calledNames.has('memory_search') || calledNames.has('memory_get') || calledNames.has('memory_tool')
+  const hasMemoryCall = [...calledNames].some((name) => canonicalizeExtensionId(name) === 'memory')
   const shouldClassifyMemoryIntent = !ctx.internal
     && ctx.source === 'chat'
     && hasToolEnabled(ctx.session, 'memory')
-    && !hasMemoryWriteCall
-    && !hasMemoryRecallCall
+    && !hasMemoryCall
   const directMemoryIntent = shouldClassifyMemoryIntent
     ? await (async () => {
       const timeoutMs = Number.isFinite(hooks?.memoryIntentTimeoutMs)
