@@ -3,6 +3,8 @@ import { describe, it } from 'node:test'
 
 import { stripLeakedClassificationJson } from './post-stream-finalization'
 import { sanitizeConnectorDeliveryText } from './chat-execution-connector-delivery'
+import { createPartialAssistantPersistence } from './chat-turn-partial-persistence'
+import type { PreparedExecutableChatTurn } from './chat-turn-preparation'
 
 // A fully-valid MessageClassification serialized by the model. Mirrors the
 // real output we observed during a live delegation turn.
@@ -17,6 +19,26 @@ const VALID_LEAK = JSON.stringify({
   workType: 'general',
   explicitToolRequests: [],
   confidence: 0.95,
+})
+
+describe('post-stream text replacement', () => {
+  it('keeps completed calls for routing until a real retry reset', () => {
+    const partial = createPartialAssistantPersistence({
+      prepared: { hideAssistantTranscript: true } as PreparedExecutableChatTurn,
+    })
+    try {
+      partial.emit({ t: 'tool_call', toolName: 'memory', toolInput: '{"action":"write"}' })
+      partial.emit({ t: 'tool_result', toolName: 'memory', toolOutput: 'Stored memory (id: mem-1).' })
+      partial.emit({ t: 'd', text: 'Saved.\n' })
+      partial.emit({ t: 'r', text: 'Saved.' })
+      assert.equal(partial.getToolEvents()[0]?.output, 'Stored memory (id: mem-1).')
+
+      partial.emit({ t: 'reset', text: '' })
+      assert.deepEqual(partial.getToolEvents(), [])
+    } finally {
+      partial.stop()
+    }
+  })
 })
 
 describe('stripLeakedClassificationJson', () => {

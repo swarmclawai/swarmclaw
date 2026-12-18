@@ -81,6 +81,28 @@ afterEach(() => {
 })
 
 describe('useChatStore control-token hygiene', () => {
+  it('replaces heartbeat text without dropping completed tool calls', async () => {
+    const session = makeSession()
+    global.fetch = async (input) => {
+      if (String(input) === '/api/chats/session-1/chat') {
+        return sseResponse([
+          { t: 'tool_call', toolName: 'memory', toolInput: '{"action":"write"}' },
+          { t: 'tool_result', toolName: 'memory', toolOutput: 'Stored.' },
+          { t: 'd', text: 'Saved.\n' },
+          { t: 'r', text: 'Saved.' },
+          { t: 'done' },
+        ])
+      }
+      return jsonResponse(session)
+    }
+
+    await useChatStore.getState().sendHeartbeat(session.id)
+
+    const reply = useChatStore.getState().messages.at(-1)
+    assert.equal(reply?.text, 'Saved.')
+    assert.equal(reply?.toolEvents?.[0]?.output, 'Stored.')
+  })
+
   it('does not add a visible assistant bubble for a control-token-only direct reply', async () => {
     const session = makeSession()
     useAppStore.setState({

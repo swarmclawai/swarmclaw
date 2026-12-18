@@ -799,8 +799,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       undefined,
       undefined,
       (event: SSEEvent) => {
-        if (event.t === 'd' || event.t === 'r') {
+        if (event.t === 'd') {
           fullText += event.text || ''
+        } else if (event.t === 'r') {
+          fullText = event.text || ''
         } else if (event.t === 'reset') {
           fullText = event.text || ''
           heartbeatToolEvents.length = 0
