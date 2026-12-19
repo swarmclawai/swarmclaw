@@ -145,10 +145,12 @@ export function createAgent(input: {
           }
         }) as Agent['routingTargets']
       : undefined,
+    role: body.role === 'coordinator' ? 'coordinator' : 'worker',
     delegationEnabled: body.delegationEnabled === true,
     delegationTargetMode: body.delegationTargetMode === 'selected' ? 'selected' : 'all',
     delegationTargetAgentIds: (body.delegationTargetMode === 'selected' ? normalizeStringList(body.delegationTargetAgentIds) : []),
     tools: capabilitySelection.tools,
+    toolAccessMode: body.toolAccessMode === 'universal' || body.toolAccessMode === 'scoped' ? body.toolAccessMode : undefined,
     extensions: capabilitySelection.extensions,
     skills: Array.isArray(body.skills) ? body.skills as Agent['skills'] : undefined,
     skillIds: normalizeStringList(body.skillIds),

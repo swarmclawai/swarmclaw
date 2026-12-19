@@ -122,6 +122,31 @@ test('POST /api/agents persists strict planning mode for created agents', async 
   saveAgents(agents)
 })
 
+test('POST /api/agents persists coordinator role and tool access mode', async () => {
+  const response = await createAgent(new Request('http://local/api/agents', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Coordinator Agent',
+      provider: 'ollama',
+      model: 'qwen3.5',
+      role: 'coordinator',
+      toolAccessMode: 'scoped',
+    }),
+  }))
+
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.equal(body.role, 'coordinator')
+  assert.equal(body.toolAccessMode, 'scoped')
+  assert.equal(loadAgents()[body.id].role, 'coordinator')
+  assert.equal(loadAgents()[body.id].toolAccessMode, 'scoped')
+
+  const agents = loadAgents()
+  delete agents[body.id]
+  saveAgents(agents)
+})
+
 test('POST /api/agents rejects missing required fields with a 400', async () => {
   const response = await createAgent(new Request('http://local/api/agents', {
     method: 'POST',
@@ -204,6 +229,39 @@ test('PUT /api/agents/:id updates planning mode without clobbering other fields'
   assert.equal(body.name, 'Planner')
   assert.deepEqual(body.tools, ['memory'])
   assert.equal(body.proactiveMemory, false)
+})
+
+test('PUT /api/agents/:id persists role and tool access mode', async () => {
+  seedAgent('agent-role-tool-access', {
+    role: 'worker',
+    tools: ['memory'],
+  })
+
+  const response = await putAgent(new Request('http://local/api/agents/agent-role-tool-access', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ role: 'coordinator', toolAccessMode: 'scoped' }),
+  }), routeParams('agent-role-tool-access'))
+
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.equal(body.role, 'coordinator')
+  assert.equal(body.toolAccessMode, 'scoped')
+  assert.deepEqual(body.tools, ['memory'])
+  assert.equal(loadAgents()['agent-role-tool-access'].role, 'coordinator')
+  assert.equal(loadAgents()['agent-role-tool-access'].toolAccessMode, 'scoped')
+})
+
+test('PUT /api/agents/:id rejects an unknown role with a 400', async () => {
+  seedAgent('agent-bad-role')
+
+  const response = await putAgent(new Request('http://local/api/agents/agent-bad-role', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ role: 'manager' }),
+  }), routeParams('agent-bad-role'))
+
+  assert.equal(response.status, 400)
 })
 
 test('PUT /api/agents/:id persists workspace filesystem settings', async () => {
