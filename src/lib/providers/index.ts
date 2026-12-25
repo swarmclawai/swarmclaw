@@ -150,6 +150,28 @@ export const PROVIDERS: Record<string, BuiltinProviderConfig> = {
       },
     },
   },
+  martllm: {
+    id: 'martllm',
+    name: 'MartLLM',
+    models: [
+      'deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-pro',
+      'google/gemini-3.8-flash',
+      'z-ai/glm-5.3',
+      'moonshotai/kimi-k3.1-pro',
+    ],
+    requiresApiKey: true,
+    requiresEndpoint: false,
+    defaultEndpoint: 'https://api.martllm.com/v1',
+    handler: {
+      streamChat: (opts) => {
+        const patchedSession = {
+          ...opts.session,
+          apiEndpoint: opts.session.apiEndpoint || 'https://api.martllm.com/v1',
+        }
+        return streamOpenAiChat({ ...opts, session: patchedSession })
+      },
+    },
+  },
   tokenmix: {
     id: 'tokenmix',
     name: 'TokenMix',
