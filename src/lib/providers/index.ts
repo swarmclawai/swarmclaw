@@ -155,7 +155,6 @@ export const PROVIDERS: Record<string, BuiltinProviderConfig> = {
     name: 'MartLLM',
     models: [
       'deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-pro',
-      'anthropic/claude-sonnet-5.5',
       'google/gemini-3.8-flash',
       'z-ai/glm-5.3',
       'moonshotai/kimi-k3.1-pro',

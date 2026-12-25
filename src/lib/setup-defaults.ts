@@ -102,7 +102,7 @@ export const SETUP_PROVIDERS: SetupProviderOption[] = [
   {
     id: 'martllm',
     name: 'MartLLM',
-    description: 'One OpenAI-compatible API key for GPT, Claude, Gemini, DeepSeek, GLM, Qwen, Kimi and more, prepaid with no subscription.',
+    description: 'One OpenAI-compatible API key for DeepSeek, GLM, Kimi, Qwen, Gemini and more, prepaid with no subscription.',
     requiresKey: true,
     supportsEndpoint: false,
     defaultEndpoint: 'https://api.martllm.com/v1',
